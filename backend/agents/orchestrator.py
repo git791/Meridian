@@ -52,7 +52,7 @@ class OrchestratorAgent:
         self.user_token = user_token
 
         if settings.GCP_PROJECT:
-            self.model = GenerativeModel("gemini-1.5-pro-001")
+            self.model = GenerativeModel(settings.GEMINI_MODEL)
         else:
             self.model = None
 
@@ -131,11 +131,7 @@ class OrchestratorAgent:
                 ):
                     yield {"agent": "calendar_agent", **event}
 
-            yield {"agent": "orchestrator", "status": "routing", "message": "Routing to Email Agent"}
-
-            if self.email:
-                async for event in self.email.send_invite(intent_data):
-                    yield {"agent": "email_agent", **event}
+            yield {"agent": "orchestrator", "status": "awaiting_confirmation", "message": "Select a slot to confirm and send invites"}
 
         elif intent in ("summarise", "transcribe"):
             yield {"agent": "orchestrator", "status": "routing", "message": "Routing to Transcription Agent"}

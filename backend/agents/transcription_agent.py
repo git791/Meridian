@@ -29,7 +29,7 @@ class TranscriptionAgent:
                 from vertexai.generative_models import GenerativeModel
                 vertexai.init(project=settings.GCP_PROJECT, location=settings.VERTEX_LOCATION)
                 # Use Gemini for transcription (multimodal)
-                self.model = GenerativeModel("gemini-1.5-pro-001")
+                self.model = GenerativeModel(settings.GEMINI_MODEL)
             except Exception:
                 pass
 

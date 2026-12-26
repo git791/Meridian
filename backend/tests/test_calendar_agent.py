@@ -9,7 +9,9 @@ def agent():
     with patch("googleapiclient.discovery.build") as mock_build:
         mock_service = MagicMock()
         mock_build.return_value = mock_service
-        yield CalendarAgent(user_token="fake-token", demo_mode=False), mock_service
+        cal_agent = CalendarAgent(user_token="fake-token", demo_mode=False)
+        cal_agent.model = MagicMock()
+        yield cal_agent, mock_service
 
 @pytest.mark.asyncio
 async def test_find_slots_returns_top_3(agent):

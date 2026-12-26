@@ -1,12 +1,16 @@
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File
 from fastapi.responses import StreamingResponse
 from typing import Optional, List
 import json
+import os
+import tempfile
+import uuid
 from datetime import datetime, timedelta
 from pydantic import BaseModel
 
-from api.auth import get_current_user, get_demo_user
+from api.auth import get_current_user, get_demo_user, oauth2_scheme
 from core.config import settings
+from core.pubsub import publish_event
 
 router = APIRouter()
 
@@ -58,16 +62,26 @@ async def schedule(
         },
     )
 
-from api.auth import get_current_user, get_demo_user, oauth2_scheme
+@router.post("/audio/upload")
+async def upload_audio(file: UploadFile = File(...)):
+    """Uploads an audio recording and returns a temporary server file path."""
+    suffix = os.path.splitext(file.filename or "recording.webm")[1] or ".webm"
+    dest_path = os.path.join(tempfile.gettempdir(), f"meridian_{uuid.uuid4().hex}{suffix}")
+    content = await file.read()
+    with open(dest_path, "wb") as f:
+        f.write(content)
+    return {"file_path": dest_path, "filename": file.filename, "bytes": len(content)}
 
-# --- NEW ENDPOINT TO FIX YOUR BUTTON ---
 @router.post("/calendar/confirm")
 async def confirm_calendar_slot(data: ConfirmRequest, demo: bool = Query(False), token: str = Depends(oauth2_scheme)):
     """Receives the confirmed slot from the UI and saves it to the DB."""
     from agents.calendar_agent import CalendarAgent
     
+    is_demo = demo or settings.DEMO_MODE
+    if not is_demo:
+        await get_current_user(token)
+
     try:
-        is_demo = demo or settings.DEMO_MODE
         agent = CalendarAgent(user_token=None if is_demo else token, demo_mode=is_demo)
         
         result = agent.create_event(
@@ -81,6 +95,12 @@ async def confirm_calendar_slot(data: ConfirmRequest, demo: bool = Query(False),
         email_agent = EmailAgent(user_token=None if is_demo else token, demo_mode=is_demo)
         async for _ in email_agent.send_invite(data.model_dump()):
             pass # Consume the generator
+
+        publish_event("meeting.confirmed", {
+            "title": data.title,
+            "slot": data.slot,
+            "attendees": data.attendees,
+        })
         
         return {"status": "success", "event": result}
     except Exception as e:
@@ -123,6 +143,8 @@ async def list_events(
 
     # --- REAL GOOGLE CALENDAR PATH ---
     from agents.calendar_agent import CalendarAgent
+
+    await get_current_user(token)
 
     try:
         if not token:

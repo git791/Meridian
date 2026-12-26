@@ -1,5 +1,5 @@
 import json
-from google.cloud import pubsub_v1
+from datetime import datetime
 from core.config import settings
 
 def publish_event(event_type: str, data: dict):
@@ -11,6 +11,7 @@ def publish_event(event_type: str, data: dict):
         print(f"[PUBSUB DEMO] Event: {event_type} | Data: {data}")
         return
 
+    from google.cloud import pubsub_v1
     publisher = pubsub_v1.PublisherClient()
     topic_path = publisher.topic_path(settings.GCP_PROJECT, settings.PUBSUB_TOPIC)
     

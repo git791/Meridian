@@ -30,13 +30,15 @@ class CalendarAgent:
             try:
                 from googleapiclient.discovery import build
                 from google.oauth2.credentials import Credentials
-                import vertexai
-                from vertexai.generative_models import GenerativeModel
 
-                vertexai.init(project=settings.GCP_PROJECT, location=settings.VERTEX_LOCATION)
                 creds = Credentials(token=user_token)
                 self.service = build("calendar", "v3", credentials=creds)
-                self.model = GenerativeModel("gemini-1.5-pro-001")
+
+                if settings.GCP_PROJECT:
+                    import vertexai
+                    from vertexai.generative_models import GenerativeModel
+                    vertexai.init(project=settings.GCP_PROJECT, location=settings.VERTEX_LOCATION)
+                    self.model = GenerativeModel(settings.GEMINI_MODEL)
             except Exception:
                 pass  # graceful degradation
 

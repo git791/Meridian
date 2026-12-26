@@ -12,7 +12,7 @@ def orchestrator():
         return OrchestratorAgent(user_token="fake-token", demo_mode=True)
 
 @pytest.mark.asyncio
-async def test_schedule_intent_calls_calendar_then_email(orchestrator):
+async def test_schedule_intent_calls_calendar_only_until_confirm(orchestrator):
     mock_response = MagicMock()
     mock_response.text = '{"intent":"schedule","attendees":["a@b.com"],"duration_minutes":60,"preferred_time":"Tuesday","meeting_title":"Sync","notes":""}'
 
@@ -27,7 +27,8 @@ async def test_schedule_intent_calls_calendar_then_email(orchestrator):
 
     agents_activated = [e["agent"] for e in events]
     assert "calendar_agent" in agents_activated
-    assert "email_agent" in agents_activated
+    assert "email_agent" not in agents_activated
+    orchestrator.email.send_invite.assert_not_called()
 
 @pytest.mark.asyncio
 async def test_summarise_intent_calls_transcription_then_summary(orchestrator):

@@ -2,11 +2,30 @@ export interface AgentEvent {
     agent: string;
     status: string;
     message?: string;
+    data?: {
+        meeting_title?: string | null;
+        attendees?: string[];
+        [key: string]: unknown;
+    };
     slots?: any[];
     summary?: any;
 }
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "https://meridian-api-845410043165.us-central1.run.app";
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+export const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+const DEMO_QS = IS_DEMO ? "?demo=true" : "";
+
+export async function uploadAudio(file: File): Promise<string> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await fetch(`${BACKEND_URL}/api/v1/audio/upload`, {
+        method: "POST",
+        body: formData,
+    });
+    if (!response.ok) throw new Error("Failed to upload audio");
+    const data = await response.json();
+    return data.file_path;
+}
 
 export function streamSchedule(
     data: { message: string; audio_file?: string },
@@ -16,7 +35,7 @@ export function streamSchedule(
     const controller = new AbortController();
     const baseUrl = BACKEND_URL;
 
-    fetch(`${baseUrl}/api/v1/schedule?demo=true`, {
+    fetch(`${baseUrl}/api/v1/schedule${DEMO_QS}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -62,16 +81,20 @@ export function streamSchedule(
     return { abort: () => controller.abort() };
 }
 
-export async function confirmSlot(slot: { start: string; end: string }, title: string) {
+export async function confirmSlot(
+    slot: { start: string; end: string },
+    title: string,
+    attendees: string[] = []
+) {
     const baseUrl = BACKEND_URL;
 
-    const response = await fetch(`${baseUrl}/api/v1/calendar/confirm?demo=true`, {
+    const response = await fetch(`${baseUrl}/api/v1/calendar/confirm${DEMO_QS}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
             slot,
             title,
-            attendees: ["user@example.com"]
+            attendees,
         }),
     });
 
@@ -80,13 +103,13 @@ export async function confirmSlot(slot: { start: string; end: string }, title: s
 }
 
 export async function getSummaries() {
-    const response = await fetch(`${BACKEND_URL}/api/v1/summaries?demo=true`);
+    const response = await fetch(`${BACKEND_URL}/api/v1/summaries${DEMO_QS}`);
     if (!response.ok) throw new Error("Failed to fetch summaries");
     return await response.json();
 }
 
 export async function getEvents() {
-    const response = await fetch(`${BACKEND_URL}/api/v1/events?demo=true`);
+    const response = await fetch(`${BACKEND_URL}/api/v1/events${DEMO_QS}`);
     if (!response.ok) throw new Error("Failed to fetch events");
     return await response.json();
 }

@@ -5,7 +5,7 @@ import ChatInput from "@/components/ChatInput";
 import AgentTrace from "@/components/AgentTrace";
 import CalendarView from "@/components/CalendarView";
 import MeetingSummary from "@/components/MeetingSummary";
-import { streamSchedule, confirmSlot, getSummaries, AgentEvent } from "@/lib/api";
+import { streamSchedule, confirmSlot, getSummaries, uploadAudio, IS_DEMO, AgentEvent } from "@/lib/api";
 
 type Tab = "schedule" | "calendar" | "summaries";
 
@@ -19,6 +19,10 @@ export default function Home() {
     // NEW: State for the summaries list
     const [dbSummaries, setDbSummaries] = useState<any[]>([]);
     const [selectedSummary, setSelectedSummary] = useState<Record<string, unknown> | null>(null);
+    const [meetingMeta, setMeetingMeta] = useState<{ title: string; attendees: string[] }>({
+        title: "Meeting",
+        attendees: [],
+    });
 
     useEffect(() => {
         const h = new Date().getHours();
@@ -50,11 +54,28 @@ export default function Home() {
         setIsStreaming(true);
         setEvents([]);
         setSlots([]);
+        setMeetingMeta({ title: "Meeting", attendees: [] });
+
+        let uploadedPath: string | undefined;
+        if (audioFile) {
+            try {
+                uploadedPath = await uploadAudio(audioFile);
+            } catch (err) {
+                console.error("Audio upload failed, falling back to filename:", err);
+                uploadedPath = audioFile.name;
+            }
+        }
 
         const { abort } = streamSchedule(
-            { message, audio_file: audioFile?.name },
+            { message, audio_file: uploadedPath },
             (event) => {
                 setEvents((prev) => [...prev, event]);
+                if (event.agent === "orchestrator" && event.status === "parsed" && event.data) {
+                    setMeetingMeta({
+                        title: (event.data.meeting_title as string) || "Meeting",
+                        attendees: Array.isArray(event.data.attendees) ? (event.data.attendees as string[]) : [],
+                    });
+                }
                 if (event.slots) setSlots(event.slots);
                 // If a summary comes through the stream, update the view
                 if (event.summary) {
@@ -70,8 +91,8 @@ export default function Home() {
 
     const handleConfirm = async (slot: { start: string; end: string }) => {
         try {
-            await confirmSlot(slot, "Team Sync");
-            alert("Meeting Confirmed & Saved to Database!");
+            await confirmSlot(slot, meetingMeta.title, meetingMeta.attendees);
+            alert(`Meeting "${meetingMeta.title}" confirmed & saved!`);
             setSlots([]);
             fetchSummaries(); // Refresh the summaries list after confirming
         } catch (err) {
@@ -103,7 +124,7 @@ export default function Home() {
 
             <main className="main">
                 <header className="topbar">
-                    <p className="greeting">{greeting}</p>
+                    <p className="greeting">{greeting}{IS_DEMO ? " · Demo Mode (simulated AI & sample data)" : ""}</p>
                     <h1 className="page-title">
                         {tab === "schedule" && "Smart Scheduler"}
                         {tab === "calendar" && "Team Calendar"}

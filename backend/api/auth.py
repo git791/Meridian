@@ -1,6 +1,7 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel
+import httpx
 from core.config import settings
 
 # 1. Define the User model (so 'User' isn't undefined)
@@ -23,8 +24,33 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
             detail="Not authenticated"
         )
     
-    # In a real app, you'd verify the JWT token here
-    return User(email="demo@example.com")
+    # Verify Google OAuth2 access token via Google tokeninfo endpoint
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"access_token": token},
+            )
+        if resp.status_code != 200:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired Google OAuth token",
+            )
+        info = resp.json()
+        email = info.get("email")
+        if not email:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token missing email scope",
+            )
+        return User(email=email)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Failed to verify authentication token",
+        )
 
 # Helper for routes that specifically need a demo user
 async def get_demo_user():

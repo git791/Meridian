@@ -5,6 +5,7 @@ from functools import lru_cache
 class Settings(BaseSettings):
     # LLM
     GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
 
     # Google OAuth
     GOOGLE_CLIENT_ID: str = ""

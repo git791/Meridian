@@ -61,7 +61,7 @@ class EmailAgent:
 
     async def send_invite(self, intent_data: dict) -> AsyncGenerator[dict, None]:
         attendees = intent_data.get("attendees", [])
-        title = intent_data.get("meeting_title", "Meeting")
+        title = intent_data.get("meeting_title") or intent_data.get("title") or "Meeting"
         time_desc = intent_data.get("preferred_time", "soon")
 
         yield {"status": "sending", "message": f"Dispatching invites to {len(attendees)} participant(s)…"}
